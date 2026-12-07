@@ -45,4 +45,4 @@ Nodes are scanned from `/dev` on every call (`dri`, `kfd`, `nvidia*`). Pin them 
 
 ## Develop
 
-`npm test` (CI runs it on Node 22/24 plus a real bwrap end-to-end check).
+`npm test` (CI runs it on Node 24 plus a real bwrap end-to-end check).
