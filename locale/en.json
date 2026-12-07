@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "GPU sandbox access",
+    "description": "Lets an agent expose the host GPU to its sandboxed bash calls on request. The bash sandbox hides /dev/dri and /dev/nvidia* by default, so OpenGL, Vulkan and CUDA fail. Calling gpu_request binds those device nodes into every later confined command of that session, with no approval prompt; gpu_release hides them again. Off by default and per session. Grants end when DSH restarts."
+  }
+}

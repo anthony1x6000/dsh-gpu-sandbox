@@ -1,0 +1,7 @@
+# GPU-on-request for the bash sandbox.
+# Install: dsh plugin add "github:anthony1x6000/dsh-gpu-sandbox#main"
+# Wraps ctx.sandbox.confine; adds gpu_request / gpu_release tools.
+# Config (optional): devices: [/dev/dri, ...] pins the exposed nodes instead of scanning /dev.
+- insert:
+    - id: gpu-sandbox
+      name: 'dsh-gpu-sandbox'

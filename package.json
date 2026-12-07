@@ -1,0 +1,30 @@
+{
+  "name": "dsh-gpu-sandbox",
+  "version": "0.1.0",
+  "description": "On-demand GPU access for sandboxed DeepSeek Harness bash calls: agents call gpu_request and later confined commands see /dev/dri and /dev/nvidia*",
+  "keywords": ["deepseek-harness", "dsh-plugin", "sandbox", "gpu", "bubblewrap"],
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": ["index.js", "cordis.patch.yml", "locale/*.json", "icon.svg", "README.md", "LICENSE"],
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anthony1x6000/dsh-gpu-sandbox.git"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}
