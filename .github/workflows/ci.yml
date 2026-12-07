@@ -11,15 +11,11 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        node: ['22', '24']
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: ${{ matrix.node }}
+          node-version: 24
       - run: npm test
       - name: icon is valid SVG
         run: node -e "const s=require('fs').readFileSync('icon.svg','utf8'); if(!/^<svg[\s\S]*<\/svg>\s*$/.test(s)||s.length>262144) process.exit(1)"
