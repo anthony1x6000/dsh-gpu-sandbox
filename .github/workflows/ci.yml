@@ -1,0 +1,44 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22', '24']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+      - name: icon is valid SVG
+        run: node -e "const s=require('fs').readFileSync('icon.svg','utf8'); if(!/^<svg[\s\S]*<\/svg>\s*$/.test(s)||s.length>262144) process.exit(1)"
+      - name: locale parses
+        run: node -e "for (const f of require('fs').readdirSync('locale')) JSON.parse(require('fs').readFileSync('locale/'+f,'utf8')).meta.title"
+      # Proves the real bwrap profile hides /dev/dri and withGpu brings it back
+      # (the runner has no GPU, so a host node stands in via a devices override).
+      - name: bwrap end-to-end
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap
+          # Ubuntu 24.04 runners block unprivileged user namespaces via AppArmor.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          node --input-type=module -e "
+            import { withGpu } from './index.js'
+            import { spawnSync } from 'node:child_process'
+            import { existsSync } from 'node:fs'
+            const node = ['/dev/fuse', '/dev/kmsg', '/dev/loop0'].find(existsSync)
+            const base = ['bwrap', '--ro-bind', '/', '/', '--dev', '/dev', '--unshare-pid', '--proc', '/proc', '--', 'test', '-e', node]
+            const run = argv => spawnSync(argv[0], argv.slice(1), { stdio: 'inherit' }).status
+            if (run(base) === 0) throw new Error('baseline profile already exposes ' + node)
+            if (run(withGpu(base, [node])) !== 0) throw new Error('withGpu did not bind the device')
+          "
