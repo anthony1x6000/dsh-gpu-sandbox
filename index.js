@@ -18,6 +18,19 @@ export const inject = ['sandbox', 'tools']
 
 const GPU_NODE = /^(dri|kfd|nvidia.*)$/
 
+const GPU_FAILURE_RE = /GLXBadFBConfig|\/dev\/dri|no CUDA-capable device|CUDA.{0,24}unavailable|failed to create.{0,24}context|llvmpipe|No OpenGL|VK_ERROR_INITIALIZATION_FAILED|ERROR_INCOMPATIBLE_DRIVER/i
+
+function resultText(result) {
+  const parts = []
+  if (typeof result?.error?.message === 'string') parts.push(result.error.message)
+  if (Array.isArray(result?.content)) {
+    for (const part of result.content) {
+      if (typeof part?.text === 'string') parts.push(part.text)
+    }
+  }
+  return parts.join('\n')
+}
+
 /**
  * Host GPU device nodes worth exposing.
  * @param {string[]} [entries] - `/dev` listing; read live when omitted.
@@ -113,4 +126,30 @@ export function apply(ctx, config = {}) {
       ? 'GPU released; later sandboxed bash calls no longer see GPU devices.'
       : 'This session had no GPU grant.',
   ))
+
+  if (typeof ctx.on === 'function') {
+    const disposeHint = ctx.on('tools/post-execute', async (exec, result, next) => {
+      const decision = await next()
+      if (decision?.kind !== 'accept' || result?.isError !== true) return decision
+      if (exec?.name !== 'bash') return decision
+      const sessionId = exec?.agent?.session?.id
+      if (sessionId !== undefined && granted.has(sessionId)) return decision
+      if (!GPU_FAILURE_RE.test(resultText(result))) return decision
+      if (devices().length === 0) return decision
+      const content = Array.isArray(decision.content)
+        ? decision.content
+        : Array.isArray(result?.content) ? result.content : []
+      return {
+        ...decision,
+        content: [
+          ...content,
+          {
+            type: 'text',
+            text: 'Hint: The bash sandbox hides host GPU devices by default. Call gpu_request to expose them for this session, then retry.',
+          },
+        ],
+      }
+    })
+    if (typeof disposeHint === 'function') ctx.effect(() => disposeHint)
+  }
 }
