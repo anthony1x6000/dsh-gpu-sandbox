@@ -110,3 +110,42 @@ test('dispose restores the original confine', async () => {
   ctx.dispose()
   assert.equal(ctx.sandbox.confine, original)
 })
+
+test('bash failures mentioning missing GPU devices hint gpu_request until granted', async () => {
+  const listeners = []
+  const { ctx, tools } = fakeContext()
+  ctx.on = (event, fn) => {
+    listeners.push({ event, fn })
+    return () => {
+      const idx = listeners.findIndex(item => item.fn === fn)
+      if (idx >= 0) listeners.splice(idx, 1)
+    }
+  }
+  apply(ctx, { devices: ['/dev/dri'] })
+  const hook = listeners.find(item => item.event === 'tools/post-execute')?.fn
+  assert.equal(typeof hook, 'function')
+
+  const gpuError = {
+    isError: true,
+    content: [{ type: 'text', text: 'Error: GLXBadFBConfig (failed to create context)' }],
+  }
+  const accept = async () => ({ kind: 'accept' })
+
+  const hinted = await hook({ name: 'bash', agent: { session: { id: 's1' } } }, gpuError, accept)
+  assert.equal(hinted.kind, 'accept')
+  assert.match(hinted.content.at(-1).text, /gpu_request/)
+
+  const unrelated = await hook(
+    { name: 'bash', agent: { session: { id: 's1' } } },
+    { isError: true, content: [{ type: 'text', text: 'command not found: foo' }] },
+    accept,
+  )
+  assert.deepEqual(unrelated, { kind: 'accept' })
+
+  const nonBash = await hook({ name: 'read_file', agent: { session: { id: 's1' } } }, gpuError, accept)
+  assert.deepEqual(nonBash, { kind: 'accept' })
+
+  await tools.get('gpu_request').execute({}, exec('s1'))
+  const afterGrant = await hook({ name: 'bash', agent: { session: { id: 's1' } } }, gpuError, accept)
+  assert.deepEqual(afterGrant, { kind: 'accept' }, 'no hint once session already holds a GPU grant')
+})
